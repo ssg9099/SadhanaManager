@@ -1,0 +1,3 @@
+- `[x]` Update `compileSdk` and `targetSdk` in `app/build.gradle.kts`
+- `[x]` Sync Gradle
+- `[x]` Verify build with `:app:assembleDebug`
