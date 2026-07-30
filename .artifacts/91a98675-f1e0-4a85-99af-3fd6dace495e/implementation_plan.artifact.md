@@ -1,90 +1,59 @@
-# Implementation Plan - Sadhana Manager App
+# Implementation Plan - Optional Notes & Report Header Update
 
-Build a production-quality Android application for managing daily spiritual practice (Sadhana) using modern Android architecture.
+Add optional notes for Wake-up and Sleep times, a toggle to share these notes, and update the report header format.
+
+## User Review Required
+
+> [!NOTE]
+> I will implement "Share Notes" as a global setting in the Settings screen (persisted via DataStore). This allows you to choose once whether you want your personal notes to be included in the WhatsApp report or kept private.
 
 ## Proposed Changes
 
-### Build Configuration
+### Data Layer (Room & DataStore)
 
-#### [MODIFY] [libs.versions.toml](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/gradle/libs.versions.toml)
-- Add Room dependencies (runtime, ktx, compiler).
-- Add KSP plugin.
-- Add Lifecycle ViewModel Compose.
-- Add Material Icons Extended.
+#### [MODIFY] [SadhanaRecord.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/data/SadhanaRecord.kt)
+- Add `wakeUpNotes` (String) and `sleepNotes` (String) fields.
 
-#### [MODIFY] [build.gradle.kts (Root)](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/build.gradle.kts)
-- Register KSP plugin.
+#### [MODIFY] [SadhanaDatabase.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/database/SadhanaDatabase.kt)
+- Increment version to 3.
+- Implement `MIGRATION_2_3` to add `wakeUpNotes` and `sleepNotes` columns to `sadhana_records`.
 
-#### [MODIFY] [app/build.gradle.kts](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/build.gradle.kts)
-- Apply KSP plugin.
-- Add Room and ViewModel dependencies.
-
----
-
-### Data & Database Layer
-
-#### [NEW] [SadhanaRecord.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/data/SadhanaRecord.kt)
-- Room Entity representing a daily record.
-- Primary key: `date` (stored as String "yyyy-MM-dd").
-
-#### [NEW] [SadhanaDao.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/database/SadhanaDao.kt)
-- DAO for CRUD operations on `SadhanaRecord`.
-
-#### [NEW] [SadhanaDatabase.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/database/SadhanaDatabase.kt)
-- Room Database setup.
-
----
-
-### Repository Layer
-
-#### [NEW] [SadhanaRepository.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/repository/SadhanaRepository.kt)
-- Repository to abstract data source.
-
----
+#### [MODIFY] [SettingsDataStore.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/data/SettingsDataStore.kt)
+- Add `SHARE_NOTES` (Boolean) key to store the global preference.
 
 ### ViewModel & UI State
 
-#### [NEW] [SadhanaViewModel.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/viewmodel/SadhanaViewModel.kt)
-- Manage `SadhanaUiState`.
-- Implement auto-save logic using `StateFlow` and `viewModelScope`.
-- Input validation logic.
+#### [MODIFY] [SadhanaUiState.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/viewmodel/SadhanaUiState.kt)
+- Add `wakeUpNotes`, `sleepNotes`, and `shareNotes` (Boolean).
 
-#### [NEW] [SadhanaUiState.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/viewmodel/SadhanaUiState.kt)
-- Data class representing the UI state.
-
----
+#### [MODIFY] [SadhanaViewModel.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/viewmodel/SadhanaViewModel.kt)
+- Update `setDate` to load the new note fields.
+- Add `onWakeUpNotesChange` and `onSleepNotesChange` methods.
+- Add `onShareNotesToggle` to update the global setting.
 
 ### UI Layer
 
-#### [NEW] [HomeScreen.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/screens/HomeScreen.kt)
-- Main screen with DatePicker, TimePickers, NumberPicker (for rounds), and TextFields.
-- Share to WhatsApp button.
+#### [MODIFY] [HomeScreen.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/screens/HomeScreen.kt)
+- Add an optional `OutlinedTextField` for notes under both Wake-up and Sleep time fields.
+- These fields will only show if the user wants to add something (or always visible as small inputs).
 
-#### [NEW] [TimePickerDialog.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/components/TimePickerDialog.kt)
-- Reusable Time Picker component.
-
-#### [MODIFY] [MainActivity.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/MainActivity.kt)
-- Set up `SadhanaHomeScreen` as the entry point.
-- Manual dependency injection of Database/Repository for simplicity (as Hilt wasn't requested).
-
----
+#### [MODIFY] [SettingsScreen.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/screens/SettingsScreen.kt)
+- Add a "Share Notes in Report" Switch/Toggle.
 
 ### Utils
 
-#### [NEW] [DateUtils.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/utils/DateUtils.kt)
-- Formatting helpers for Date and Time.
-
-#### [NEW] [ShareUtils.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/utils/ShareUtils.kt)
-- Helper to trigger the WhatsApp share Intent.
+#### [MODIFY] [ShareUtils.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/utils/ShareUtils.kt)
+- Change "Date : [Date]" to "Sadhana Report - [Date]".
+- Conditionally include `wakeUpNotes` and `sleepNotes` in the report body if `shareNotes` is true and notes are not empty.
 
 ## Verification Plan
 
 ### Automated Tests
-- Build the app using `:app:assembleDebug`.
-- (Optional) Unit tests for ViewModel logic if time permits.
+- Build success verification.
 
 ### Manual Verification
-- Launch the app on an emulator/device.
-- Enter data for today and verify it persists after app restart.
-- Change the date and verify it loads/creates a record for that date.
-- Tap "Share to WhatsApp" and verify the intent is triggered with correct formatting.
+- **Migration**: Verify app opens and existing data is intact.
+- **Notes**: Enter notes for Wake-up/Sleep, restart app, verify they persist.
+- **Sharing**:
+    - Share with "Share Notes" OFF: Verify report has "Sadhana Report - [Date]" but no notes.
+    - Share with "Share Notes" ON: Verify report includes the notes next to or under the times.

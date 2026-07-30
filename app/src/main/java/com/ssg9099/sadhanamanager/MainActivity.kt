@@ -11,9 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.ssg9099.sadhanamanager.data.SettingsDataStore
 import com.ssg9099.sadhanamanager.database.SadhanaDatabase
 import com.ssg9099.sadhanamanager.repository.SadhanaRepository
 import com.ssg9099.sadhanamanager.ui.screens.HomeScreen
+import com.ssg9099.sadhanamanager.ui.screens.SettingsScreen
 import com.ssg9099.sadhanamanager.ui.theme.SadhanaManagerTheme
 import com.ssg9099.sadhanamanager.viewmodel.SadhanaViewModel
 
@@ -23,7 +28,8 @@ class MainActivity : ComponentActivity() {
         
         // Manual DI for simplicity
         val database = SadhanaDatabase.getDatabase(this)
-        val repository = SadhanaRepository(database.sadhanaDao())
+        val settingsDataStore = SettingsDataStore(this)
+        val repository = SadhanaRepository(database.sadhanaDao(), settingsDataStore)
         
         enableEdgeToEdge()
         setContent {
@@ -34,12 +40,28 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val viewModel: SadhanaViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
+                            @Suppress("UNCHECKED_CAST")
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                                 return SadhanaViewModel(repository) as T
                             }
                         }
                     )
-                    HomeScreen(viewModel = viewModel)
+                    
+                    val navController = rememberNavController()
+                    NavHost(navController = navController, startDestination = "home") {
+                        composable("home") {
+                            HomeScreen(
+                                viewModel = viewModel,
+                                onSettingsClick = { navController.navigate("settings") }
+                            )
+                        }
+                        composable("settings") {
+                            SettingsScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -5,41 +5,59 @@ import android.content.Intent
 import com.ssg9099.sadhanamanager.viewmodel.SadhanaUiState
 
 object ShareUtils {
-    fun shareToWhatsApp(context: Context, state: SadhanaUiState) {
-        val report = """
-            Hare Krishna 🙏
-            
-            *Sadhana Report - ${DateUtils.getDisplayDate(state.date)}*
-            
-            🌅 Wake-up: ${state.wakeUpTime}
-            🌙 Sleep: ${state.sleepTime}
-            
-            📿 Chanting: ${state.roundsCompleted}/16
-            
-            📖 Reading
-            Topic: ${state.readingTopic}
-            Duration: ${state.readingDurationMinutes} mins
-            
-            Hare Krishna 🙏
-        """.trimIndent()
+    fun shareReport(context: Context, state: SadhanaUiState) {
+        val chantingText = if (state.chantingSessions.isEmpty()) {
+            "No sessions"
+        } else {
+            state.chantingSessions.joinToString("\n") { 
+                "${it.time} - ${it.rounds} rounds"
+            }
+        }
+
+        // Build the report manually to ensure strict left-alignment
+        val sb = StringBuilder()
+        sb.append(state.shareHeader.trim()).append("\n\n")
+        sb.append("Sadhana Report - ").append(DateUtils.getDisplayDate(state.date)).append("\n\n")
+        
+        sb.append("🌅 Wake-up : ").append(state.wakeUpTime)
+        if (state.shareNotes && state.wakeUpNotes.isNotEmpty()) {
+            sb.append(" (").append(state.wakeUpNotes).append(")")
+        }
+        sb.append("\n")
+        
+        sb.append("🌙 Sleep : ").append(state.sleepTime)
+        if (state.shareNotes && state.sleepNotes.isNotEmpty()) {
+            sb.append(" (").append(state.sleepNotes).append(")")
+        }
+        sb.append("\n\n")
+        
+        sb.append("📿 Chanting\n").append(chantingText).append("\n\n")
+        sb.append("Total Rounds : ").append(state.totalRounds).append("\n\n")
+        
+        sb.append("📖 Reading\n")
+        sb.append("Topic : ").append(state.readingTopic).append("\n")
+        sb.append("Duration : ").append(state.readingDurationMinutes).append(" mins\n\n")
+        
+        sb.append("👂 Hearing\n")
+        sb.append("Topic : ").append(state.hearingTopic).append("\n")
+        sb.append("Duration : ").append(state.hearingDurationMinutes).append(" mins\n\n")
+        
+        sb.append(state.shareFooter.trim())
+
+        val report = sb.toString()
 
         val sendIntent = Intent().apply {
             action = Intent.ACTION_SEND
             putExtra(Intent.EXTRA_TEXT, report)
             type = "text/plain"
-            `package` = "com.whatsapp"
         }
 
         try {
-            context.startActivity(sendIntent)
+            val whatsappIntent = Intent(sendIntent)
+            whatsappIntent.`package` = "com.whatsapp"
+            context.startActivity(whatsappIntent)
         } catch (e: Exception) {
-            // Fallback to generic share if WhatsApp is not installed
-            val genericIntent = Intent().apply {
-                action = Intent.ACTION_SEND
-                putExtra(Intent.EXTRA_TEXT, report)
-                type = "text/plain"
-            }
-            context.startActivity(Intent.createChooser(genericIntent, "Share Sadhana Report"))
+            context.startActivity(Intent.createChooser(sendIntent, "Share Sadhana Report"))
         }
     }
 }

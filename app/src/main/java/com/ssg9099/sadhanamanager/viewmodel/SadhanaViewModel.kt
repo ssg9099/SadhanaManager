@@ -2,6 +2,7 @@ package com.ssg9099.sadhanamanager.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ssg9099.sadhanamanager.data.ChantingSession
 import com.ssg9099.sadhanamanager.data.SadhanaRecord
 import com.ssg9099.sadhanamanager.repository.SadhanaRepository
 import kotlinx.coroutines.Job
@@ -20,24 +21,47 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
     val uiState: StateFlow<SadhanaUiState> = _uiState.asStateFlow()
 
     private var saveJob: Job? = null
+    private var recordJob: Job? = null
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     init {
         setDate(LocalDate.now().format(dateFormatter))
+        
+        viewModelScope.launch {
+            repository.shareHeader.collect { header ->
+                _uiState.update { it.copy(shareHeader = header) }
+            }
+        }
+        viewModelScope.launch {
+            repository.shareFooter.collect { footer ->
+                _uiState.update { it.copy(shareFooter = footer) }
+            }
+        }
+        viewModelScope.launch {
+            repository.shareNotes.collect { share ->
+                _uiState.update { it.copy(shareNotes = share) }
+            }
+        }
     }
 
     fun setDate(date: String) {
         _uiState.update { it.copy(date = date, isLoading = true) }
-        viewModelScope.launch {
-            repository.getRecordByDate(date).collect { record ->
-                if (record != null) {
+        recordJob?.cancel()
+        recordJob = viewModelScope.launch {
+            repository.getSadhanaWithSessions(date).collect { result ->
+                if (result != null) {
+                    val record = result.record
                     _uiState.update {
                         it.copy(
                             wakeUpTime = record.wakeUpTime,
                             sleepTime = record.sleepTime,
-                            roundsCompleted = record.roundsCompleted,
+                            chantingSessions = result.sessions,
                             readingTopic = record.readingTopic,
                             readingDurationMinutes = record.readingDurationMinutes.toString(),
+                            hearingTopic = record.hearingTopic,
+                            hearingDurationMinutes = record.hearingDurationMinutes.toString(),
+                            wakeUpNotes = record.wakeUpNotes,
+                            sleepNotes = record.sleepNotes,
                             isLoading = false
                         )
                     }
@@ -46,9 +70,13 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
                         it.copy(
                             wakeUpTime = "",
                             sleepTime = "",
-                            roundsCompleted = 0,
+                            chantingSessions = emptyList(),
                             readingTopic = "",
                             readingDurationMinutes = "",
+                            hearingTopic = "",
+                            hearingDurationMinutes = "",
+                            wakeUpNotes = "",
+                            sleepNotes = "",
                             isLoading = false
                         )
                     }
@@ -62,14 +90,37 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
         scheduleSave()
     }
 
+    fun onWakeUpNotesChange(notes: String) {
+        _uiState.update { it.copy(wakeUpNotes = notes) }
+        scheduleSave()
+    }
+
     fun onSleepTimeChange(time: String) {
         _uiState.update { it.copy(sleepTime = time) }
         scheduleSave()
     }
 
-    fun onRoundsChange(rounds: Int) {
-        _uiState.update { it.copy(roundsCompleted = rounds) }
+    fun onSleepNotesChange(notes: String) {
+        _uiState.update { it.copy(sleepNotes = notes) }
         scheduleSave()
+    }
+
+    fun onAddChantingSession(time: String, rounds: Int) {
+        viewModelScope.launch {
+            repository.addChantingSession(
+                ChantingSession(
+                    sadhanaDate = _uiState.value.date,
+                    time = time,
+                    rounds = rounds
+                )
+            )
+        }
+    }
+
+    fun onDeleteChantingSession(session: ChantingSession) {
+        viewModelScope.launch {
+            repository.deleteChantingSession(session)
+        }
     }
 
     fun onReadingTopicChange(topic: String) {
@@ -78,25 +129,57 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
     }
 
     fun onReadingDurationChange(duration: String) {
-        // Only update if numeric
         if (duration.isEmpty() || duration.all { it.isDigit() }) {
             _uiState.update { it.copy(readingDurationMinutes = duration) }
             scheduleSave()
         }
     }
 
+    fun onHearingTopicChange(topic: String) {
+        _uiState.update { it.copy(hearingTopic = topic) }
+        scheduleSave()
+    }
+
+    fun onHearingDurationChange(duration: String) {
+        if (duration.isEmpty() || duration.all { it.isDigit() }) {
+            _uiState.update { it.copy(hearingDurationMinutes = duration) }
+            scheduleSave()
+        }
+    }
+
+    fun onShareHeaderChange(header: String) {
+        viewModelScope.launch {
+            repository.saveShareHeader(header)
+        }
+    }
+
+    fun onShareFooterChange(footer: String) {
+        viewModelScope.launch {
+            repository.saveShareFooter(footer)
+        }
+    }
+
+    fun onShareNotesToggle(share: Boolean) {
+        viewModelScope.launch {
+            repository.saveShareNotes(share)
+        }
+    }
+
     private fun scheduleSave() {
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
-            delay(500) // Debounce save
+            delay(500)
             val state = _uiState.value
             val record = SadhanaRecord(
                 date = state.date,
                 wakeUpTime = state.wakeUpTime,
                 sleepTime = state.sleepTime,
-                roundsCompleted = state.roundsCompleted,
                 readingTopic = state.readingTopic,
-                readingDurationMinutes = state.readingDurationMinutes.toIntOrNull() ?: 0
+                readingDurationMinutes = state.readingDurationMinutes.toIntOrNull() ?: 0,
+                hearingTopic = state.hearingTopic,
+                hearingDurationMinutes = state.hearingDurationMinutes.toIntOrNull() ?: 0,
+                wakeUpNotes = state.wakeUpNotes,
+                sleepNotes = state.sleepNotes
             )
             repository.saveRecord(record)
         }

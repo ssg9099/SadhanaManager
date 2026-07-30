@@ -3,19 +3,25 @@ package com.ssg9099.sadhanamanager.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -36,8 +42,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ssg9099.sadhanamanager.ui.components.TimePickerDialog
@@ -45,14 +53,16 @@ import com.ssg9099.sadhanamanager.utils.DateUtils
 import com.ssg9099.sadhanamanager.utils.ShareUtils
 import com.ssg9099.sadhanamanager.viewmodel.SadhanaViewModel
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(viewModel: SadhanaViewModel) {
+fun HomeScreen(
+    viewModel: SadhanaViewModel,
+    onSettingsClick: () -> Unit
+) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val scrollState = rememberScrollState()
@@ -60,14 +70,18 @@ fun HomeScreen(viewModel: SadhanaViewModel) {
     var showDatePicker by remember { mutableStateOf(false) }
     var showWakeUpPicker by remember { mutableStateOf(false) }
     var showSleepPicker by remember { mutableStateOf(false) }
+    var showChantingTimePicker by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Sadhana Manager") },
                 actions = {
-                    IconButton(onClick = { ShareUtils.shareToWhatsApp(context, uiState) }) {
+                    IconButton(onClick = { ShareUtils.shareReport(context, uiState) }) {
                         Icon(Icons.Default.Share, contentDescription = "Share")
+                    }
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                 }
             )
@@ -95,89 +109,123 @@ fun HomeScreen(viewModel: SadhanaViewModel) {
                 }
             )
 
-            HorizontalDivider()
-
-            // Wake-up Time
-            OutlinedTextField(
-                value = uiState.wakeUpTime,
-                onValueChange = {},
-                label = { Text("Wake-up Time") },
-                readOnly = true,
-                modifier = Modifier.fillMaxWidth(),
-                trailingIcon = {
-                    TextButton(onClick = { showWakeUpPicker = true }) {
-                        Text("Set")
-                    }
-                }
-            )
-
-            // Sleep Time
-            OutlinedTextField(
-                value = uiState.sleepTime,
-                onValueChange = {},
-                label = { Text("Sleep Time") },
-                readOnly = true,
-                modifier = Modifier.fillMaxWidth(),
-                trailingIcon = {
-                    TextButton(onClick = { showSleepPicker = true }) {
-                        Text("Set")
-                    }
-                }
-            )
-
-            HorizontalDivider()
-
-            // Rounds Completed
-            var expanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = expanded,
-                onExpandedChange = { expanded = !expanded }
-            ) {
-                OutlinedTextField(
-                    value = uiState.roundsCompleted.toString(),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Rounds Completed") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                    modifier = Modifier
-                        .menuAnchor(MenuAnchorType.PrimaryEditable, true)
-                        .fillMaxWidth()
-                )
-                ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    (0..16).forEach { round ->
-                        DropdownMenuItem(
-                            text = { Text(text = round.toString()) },
-                            onClick = {
-                                viewModel.onRoundsChange(round)
-                                expanded = false
-                            }
-                        )
-                    }
+            // Times Section
+            ElevatedCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Daily Times", style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(
+                        value = uiState.wakeUpTime,
+                        onValueChange = {},
+                        label = { Text("Wake-up Time") },
+                        readOnly = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            TextButton(onClick = { showWakeUpPicker = true }) { Text("Set") }
+                        }
+                    )
+                    OutlinedTextField(
+                        value = uiState.wakeUpNotes,
+                        onValueChange = { viewModel.onWakeUpNotesChange(it) },
+                        label = { Text("Wake-up Notes (Optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = uiState.sleepTime,
+                        onValueChange = {},
+                        label = { Text("Sleep Time") },
+                        readOnly = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            TextButton(onClick = { showSleepPicker = true }) { Text("Set") }
+                        }
+                    )
+                    OutlinedTextField(
+                        value = uiState.sleepNotes,
+                        onValueChange = { viewModel.onSleepNotesChange(it) },
+                        label = { Text("Sleep Notes (Optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 
-            HorizontalDivider()
+            // Chanting Section
+            ElevatedCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Chanting", style = MaterialTheme.typography.titleMedium)
+                        IconButton(onClick = { showChantingTimePicker = true }) {
+                            Icon(Icons.Default.Add, contentDescription = "Add Session")
+                        }
+                    }
 
-            // Reading Topic
-            OutlinedTextField(
-                value = uiState.readingTopic,
-                onValueChange = { viewModel.onReadingTopicChange(it) },
-                label = { Text("Reading Topic") },
-                modifier = Modifier.fillMaxWidth()
-            )
+                    uiState.chantingSessions.forEach { session ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("${session.time} - ${session.rounds} rounds")
+                            IconButton(onClick = { viewModel.onDeleteChantingSession(session) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
 
-            // Reading Duration
-            OutlinedTextField(
-                value = uiState.readingDurationMinutes,
-                onValueChange = { viewModel.onReadingDurationChange(it) },
-                label = { Text("Reading Duration (mins)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
-            )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Text(
+                        text = "Total Rounds: ${uiState.totalRounds}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            // Reading Section
+            ElevatedCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Reading", style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(
+                        value = uiState.readingTopic,
+                        onValueChange = { viewModel.onReadingTopicChange(it) },
+                        label = { Text("Topic") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = uiState.readingDurationMinutes,
+                        onValueChange = { viewModel.onReadingDurationChange(it) },
+                        label = { Text("Duration (mins)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // Hearing Section
+            ElevatedCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Hearing", style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(
+                        value = uiState.hearingTopic,
+                        onValueChange = { viewModel.onHearingTopicChange(it) },
+                        label = { Text("Topic") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = uiState.hearingDurationMinutes,
+                        onValueChange = { viewModel.onHearingDurationChange(it) },
+                        label = { Text("Duration (mins)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
         }
     }
 
@@ -197,18 +245,12 @@ fun HomeScreen(viewModel: SadhanaViewModel) {
                         viewModel.setDate(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")))
                     }
                     showDatePicker = false
-                }) {
-                    Text("OK")
-                }
+                }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
             }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        ) { DatePicker(state = datePickerState) }
     }
 
     if (showWakeUpPicker) {
@@ -233,5 +275,75 @@ fun HomeScreen(viewModel: SadhanaViewModel) {
                 viewModel.onSleepTimeChange(time)
             }
         )
+    }
+
+    if (showChantingTimePicker) {
+        var selectedHour by remember { mutableStateOf(0) }
+        var selectedMinute by remember { mutableStateOf(0) }
+        var selectedTime by remember { mutableStateOf("") }
+        var selectedRounds by remember { mutableStateOf("1") }
+        var showActualTimePicker by remember { mutableStateOf(false) }
+
+        androidx.compose.material3.BasicAlertDialog(onDismissRequest = { showChantingTimePicker = false }) {
+            androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Add Chanting", style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    OutlinedTextField(
+                        value = selectedTime,
+                        onValueChange = {},
+                        label = { Text("Time") },
+                        readOnly = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            TextButton(onClick = { showActualTimePicker = true }) {
+                                Text("Set")
+                            }
+                        }
+                    )
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    OutlinedTextField(
+                        value = selectedRounds,
+                        onValueChange = {
+                            if (it.isEmpty() || it.all { char -> char.isDigit() }) {
+                                selectedRounds = it
+                            }
+                        },
+                        label = { Text("Rounds") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { showChantingTimePicker = false }) { Text("Cancel") }
+                        TextButton(
+                            enabled = selectedRounds.isNotEmpty() && selectedRounds.toInt() > 0 && selectedTime.isNotEmpty(),
+                            onClick = {
+                                viewModel.onAddChantingSession(selectedTime, selectedRounds.toInt())
+                                showChantingTimePicker = false
+                            }
+                        ) { Text("Add") }
+                    }
+                }
+            }
+        }
+
+        if (showActualTimePicker) {
+            TimePickerDialog(
+                onDismissRequest = { showActualTimePicker = false },
+                onTimeSelected = { hour, minute ->
+                    selectedHour = hour
+                    selectedMinute = minute
+                    val amPm = if (hour < 12) "AM" else "PM"
+                    val displayHour = if (hour % 12 == 0) 12 else hour % 12
+                    selectedTime = String.format(Locale.getDefault(), "%02d:%02d %s", displayHour, minute, amPm)
+                    showActualTimePicker = false
+                }
+            )
+        }
     }
 }
