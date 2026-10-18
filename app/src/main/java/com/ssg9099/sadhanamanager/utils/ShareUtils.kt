@@ -50,14 +50,23 @@ object ShareUtils {
             action = Intent.ACTION_SEND
             putExtra(Intent.EXTRA_TEXT, report)
             type = "text/plain"
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         try {
-            val whatsappIntent = Intent(sendIntent)
-            whatsappIntent.`package` = "com.whatsapp"
+            val whatsappIntent = Intent(sendIntent).apply {
+                `package` = "com.whatsapp"
+            }
             context.startActivity(whatsappIntent)
         } catch (e: Exception) {
-            context.startActivity(Intent.createChooser(sendIntent, "Share Sadhana Report"))
+            val chooserIntent = Intent.createChooser(sendIntent, "Share Sadhana Report").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                context.startActivity(chooserIntent)
+            } catch (ex: Exception) {
+                ex.printStackTrace()
+            }
         }
     }
 }
