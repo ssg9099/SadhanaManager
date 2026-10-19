@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -17,8 +19,10 @@ import androidx.navigation.compose.rememberNavController
 import com.ssg9099.sadhanamanager.data.SettingsDataStore
 import com.ssg9099.sadhanamanager.database.SadhanaDatabase
 import com.ssg9099.sadhanamanager.repository.SadhanaRepository
+import com.ssg9099.sadhanamanager.ui.screens.HistoryScreen
 import com.ssg9099.sadhanamanager.ui.screens.HomeScreen
 import com.ssg9099.sadhanamanager.ui.screens.SettingsScreen
+import com.ssg9099.sadhanamanager.ui.screens.SummaryScreen
 import com.ssg9099.sadhanamanager.ui.theme.SadhanaManagerTheme
 import com.ssg9099.sadhanamanager.viewmodel.SadhanaViewModel
 
@@ -33,26 +37,41 @@ class MainActivity : ComponentActivity() {
         
         enableEdgeToEdge()
         setContent {
-            SadhanaManagerTheme {
+            val viewModel: SadhanaViewModel = viewModel(
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        return SadhanaViewModel(repository) as T
+                    }
+                }
+            )
+            val uiState by viewModel.uiState.collectAsState()
+
+            SadhanaManagerTheme(themeMode = uiState.themeMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val viewModel: SadhanaViewModel = viewModel(
-                        factory = object : ViewModelProvider.Factory {
-                            @Suppress("UNCHECKED_CAST")
-                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return SadhanaViewModel(repository) as T
-                            }
-                        }
-                    )
-                    
                     val navController = rememberNavController()
                     NavHost(navController = navController, startDestination = "home") {
                         composable("home") {
                             HomeScreen(
                                 viewModel = viewModel,
-                                onSettingsClick = { navController.navigate("settings") }
+                                onSettingsClick = { navController.navigate("settings") },
+                                onHistoryClick = { navController.navigate("history") },
+                                onSummaryClick = { navController.navigate("summary") }
+                            )
+                        }
+                        composable("history") {
+                            HistoryScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable("summary") {
+                            SummaryScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() }
                             )
                         }
                         composable("settings") {

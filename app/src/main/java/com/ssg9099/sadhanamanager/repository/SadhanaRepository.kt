@@ -15,6 +15,18 @@ class SadhanaRepository(
         return sadhanaDao.getSadhanaWithSessions(date)
     }
 
+    fun getAllRecordedDates(): Flow<List<String>> {
+        return sadhanaDao.getAllRecordedDates()
+    }
+
+    fun getRecordsInRange(startDate: String, endDate: String): Flow<List<SadhanaWithSessions>> {
+        return sadhanaDao.getRecordsInRange(startDate, endDate)
+    }
+
+    fun getAllRecordsList(): Flow<List<SadhanaWithSessions>> {
+        return sadhanaDao.getAllRecordsList()
+    }
+
     suspend fun saveRecord(record: SadhanaRecord) {
         sadhanaDao.insertOrUpdate(record)
     }
@@ -36,8 +48,15 @@ class SadhanaRepository(
     val shareHeader = settingsDataStore.shareHeader
     val shareFooter = settingsDataStore.shareFooter
     val shareNotes = settingsDataStore.shareNotes
+    val themeMode = settingsDataStore.themeMode
+    val remindersEnabled = settingsDataStore.remindersEnabled
+    val reminderHour = settingsDataStore.reminderHour
+    val reminderMinute = settingsDataStore.reminderMinute
 
     suspend fun saveShareHeader(header: String) = settingsDataStore.saveShareHeader(header)
     suspend fun saveShareFooter(footer: String) = settingsDataStore.saveShareFooter(footer)
     suspend fun saveShareNotes(share: Boolean) = settingsDataStore.saveShareNotes(share)
+    suspend fun saveThemeMode(mode: String) = settingsDataStore.saveThemeMode(mode)
+    suspend fun saveRemindersEnabled(enabled: Boolean, hour: Int, minute: Int) = settingsDataStore.saveRemindersEnabled(enabled, hour, minute)
+    suspend fun saveReminderTime(hour: Int, minute: Int) = settingsDataStore.saveReminderTime(hour, minute)
 }

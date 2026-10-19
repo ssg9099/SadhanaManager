@@ -19,14 +19,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Nightlight
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
@@ -74,7 +78,8 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     viewModel: SadhanaViewModel,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit,
+    onHistoryClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -99,6 +104,16 @@ fun HomeScreen(
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ),
                 actions = {
+                    IconButton(onClick = {
+                        viewModel.saveCurrentRecord { success, message ->
+                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Default.Save, contentDescription = "Save", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    IconButton(onClick = onHistoryClick) {
+                        Icon(Icons.Default.History, contentDescription = "History", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
                     IconButton(onClick = { ShareUtils.shareReport(context, uiState) }) {
                         Icon(Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
@@ -264,6 +279,14 @@ fun HomeScreen(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = uiState.chantingCompletedTime,
+                        onValueChange = { viewModel.onChantingCompletedTimeChange(it) },
+                        label = { Text("Chanting Completed Time (e.g. 07:30 AM)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -308,6 +331,28 @@ fun HomeScreen(
                         onValueChange = { viewModel.onHearingDurationChange(it) },
                         label = { Text("Duration (mins)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // Service Section
+            SectionCard(
+                title = "Service / Practical Engagement",
+                icon = Icons.Default.Work,
+                iconTint = Color(0xFFE91E63)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = uiState.serviceName,
+                        onValueChange = { viewModel.onServiceNameChange(it) },
+                        label = { Text("Service Name") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = uiState.serviceTime,
+                        onValueChange = { viewModel.onServiceTimeChange(it) },
+                        label = { Text("Service Time / Duration") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

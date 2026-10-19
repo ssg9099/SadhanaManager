@@ -28,4 +28,15 @@ interface SadhanaDao {
     
     @Query("SELECT * FROM sadhana_records WHERE date = :date")
     suspend fun getRecordSync(date: String): SadhanaRecord?
+
+    @Query("SELECT date FROM sadhana_records")
+    fun getAllRecordedDates(): Flow<List<String>>
+
+    @Transaction
+    @Query("SELECT * FROM sadhana_records WHERE date BETWEEN :startDate AND :endDate")
+    fun getRecordsInRange(startDate: String, endDate: String): Flow<List<SadhanaWithSessions>>
+
+    @Transaction
+    @Query("SELECT * FROM sadhana_records")
+    fun getAllRecordsList(): Flow<List<SadhanaWithSessions>>
 }

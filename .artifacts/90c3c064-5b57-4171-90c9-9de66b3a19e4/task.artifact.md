@@ -1,7 +1,8 @@
-# Task List - UI Redesign & Enhancement
+# Task List - Save Button, Excel Enhancements & Configurable Reminders
 
-- `[x]` Update Color.kt with vibrant sadhana-inspired palette (Saffron, Indigo, Gold, Sage) `[cite: Color.kt]`
-- `[x]` Update Theme.kt with refined Light and Dark color schemes `[cite: Theme.kt]`
-- `[x]` Enhance HomeScreen.kt with colorful section cards, progress indicators, and icons `[cite: HomeScreen.kt]`
-- `[x]` Refine SettingsScreen.kt layout and visual styling `[cite: SettingsScreen.kt]`
-- `[x]` Build and verify project compilation `[cite: app/build.gradle.kts]`
+- `[x]` Add `chantingCompletedTime` to SadhanaRecord and Database Migration 4 -> 5
+- `[x]` Update SettingsDataStore & SadhanaViewModel with reminder time persistence and WorkManager initial delay calculation
+- `[x]` Add explicit Save button and Chanting Completed Time input in HomeScreen.kt
+- `[x]` Add Reminder Time setting and TimePicker integration in SettingsScreen.kt (via DataStore/ViewModel)
+- `[x]` Add Sleep Time and Chanting Completed Time columns to Excel/CSV export in ExportImportUtils.kt
+- `[x]` Build and verify compilation success (`BUILD SUCCESSFUL`)

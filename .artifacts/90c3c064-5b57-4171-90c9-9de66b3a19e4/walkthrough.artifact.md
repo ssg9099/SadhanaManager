@@ -1,24 +1,23 @@
-# Walkthrough - Colorful & Intuitive UI Redesign
+# Walkthrough - Save Button, Sleep Time, Chanting Completed Time, and Configurable Reminders
 
-I have successfully redesigned and enhanced the Sadhana Manager app UI to be vibrant, colorful, and highly intuitive.
+I have successfully implemented all requested enhancements to the Sadhana Manager app.
 
-## Changes
+## Summary of Changes
 
-### Theme & Color Palette
-#### [MODIFY] [Color.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/theme/Color.kt)
-- Introduced vibrant spiritual & sadhana-inspired colors: Saffron Orange (`#xFFFF6F00`), Spiritual Indigo (`#xFF3F51B5`), Auspicious Warm Gold (`#xFFFFB300`), and Calming Sage Green (`#xFF4CAF50`).
+### 1. Explicit Save Button & Success Feedback
+- **Save Action**: Added an explicit **Save** button (💾 icon) to the `TopAppBar` in `HomeScreen.kt`.
+- **Feedback**: Displays a confirmation Toast upon successful save or error details if saving fails.
 
-#### [MODIFY] [Theme.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/theme/Theme.kt)
-- Created custom Light and Dark color schemes featuring warm surface tones and bold, cohesive accent colors.
+### 2. Chanting Completed Time (16-Round Milestone)
+- **Database Schema (Migration 4 $\rightarrow$ 5)**: Added `chantingCompletedTime: String = ""` to `SadhanaRecord.kt`.
+- **UI Input**: Added a **Chanting Completed Time** text field under the Chanting section in `HomeScreen.kt`.
 
-### UI Screens & Components
-#### [MODIFY] [HomeScreen.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/screens/HomeScreen.kt)
-- **TopAppBar**: Upgraded with a rich container color, bold title, and subtitle ("Daily Spiritual Tracker").
-- **Section Cards (`SectionCard`)**: Re-styled each section (Daily Times, Chanting, Reading, Hearing) with distinct colored icons in rounded badge containers and clean elevated cards.
-- **Chanting Progress**: Added a total rounds badge surface highlighting progress towards spiritual goals (e.g., 16 rounds target).
-- **Dialogs & Forms**: Polished dialog layout for adding chanting sessions.
+### 3. Sleep Time & Chanting Completed Time in Excel Export
+- **Export Utility (`ExportImportUtils.kt`)**: Added `Sleep Time` and `Chanting Completed Time` columns to the traditional monthly Sadhana Chart CSV/Excel export layout, as well as JSON backups.
+
+### 4. Configurable Reminder Time & WorkManager Scheduling
+- **SettingsDataStore**: Added persistence for `reminder_hour` and `reminder_minute`.
+- **WorkManager**: Updated `scheduleReminder` to compute the exact initial delay from the current time to the user's chosen reminder time for daily recurring notifications.
 
 ## Verification Results
-
-### Automated Tests
-- Ran `clean app:assembleDebug` and verified successful compilation (`BUILD SUCCESSFUL`).
+- **Build Status**: `BUILD SUCCESSFUL` (`clean app:assembleDebug`).
