@@ -9,7 +9,6 @@ import com.ssg9099.sadhanamanager.data.SadhanaRecord
 import com.ssg9099.sadhanamanager.data.SadhanaWithSessions
 import com.ssg9099.sadhanamanager.repository.SadhanaRepository
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +30,6 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
         return repository.getRecordsInRange(startDate, endDate)
     }
 
-    private var saveJob: Job? = null
     private var recordJob: Job? = null
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
@@ -98,13 +96,27 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
 
     fun onChantingCompletedTimeChange(time: String) {
         _uiState.update { it.copy(chantingCompletedTime = time) }
-        scheduleSave()
     }
 
     fun saveCurrentRecord(onResult: (Boolean, String) -> Unit) {
         viewModelScope.launch {
             try {
                 val state = _uiState.value
+                val calculatedCompletedTime = if (state.chantingCompletedTime.isNotEmpty()) {
+                    state.chantingCompletedTime
+                } else {
+                    var cumulative = 0
+                    var foundTime = ""
+                    for (s in state.chantingSessions) {
+                        cumulative += s.rounds
+                        if (cumulative >= 16) {
+                            foundTime = s.time
+                            break
+                        }
+                    }
+                    foundTime
+                }
+
                 val record = SadhanaRecord(
                     date = state.date,
                     wakeUpTime = state.wakeUpTime,
@@ -118,7 +130,7 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
                     serviceTime = state.serviceTime,
                     wakeUpNotes = state.wakeUpNotes,
                     sleepNotes = state.sleepNotes,
-                    chantingCompletedTime = state.chantingCompletedTime
+                    chantingCompletedTime = calculatedCompletedTime
                 )
                 repository.saveRecord(record)
                 onResult(true, "Successfully saved Sadhana record for ${state.date}!")
@@ -177,32 +189,26 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
 
     fun onServiceNameChange(name: String) {
         _uiState.update { it.copy(serviceName = name) }
-        scheduleSave()
     }
 
     fun onServiceTimeChange(time: String) {
         _uiState.update { it.copy(serviceTime = time) }
-        scheduleSave()
     }
 
     fun onWakeUpTimeChange(time: String) {
         _uiState.update { it.copy(wakeUpTime = time) }
-        scheduleSave()
     }
 
     fun onWakeUpNotesChange(notes: String) {
         _uiState.update { it.copy(wakeUpNotes = notes) }
-        scheduleSave()
     }
 
     fun onSleepTimeChange(time: String) {
         _uiState.update { it.copy(sleepTime = time) }
-        scheduleSave()
     }
 
     fun onSleepNotesChange(notes: String) {
         _uiState.update { it.copy(sleepNotes = notes) }
-        scheduleSave()
     }
 
     fun onAddChantingSession(time: String, rounds: Int) {
@@ -225,25 +231,21 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
 
     fun onReadingTopicChange(topic: String) {
         _uiState.update { it.copy(readingTopic = topic) }
-        scheduleSave()
     }
 
     fun onReadingDurationChange(duration: String) {
         if (duration.isEmpty() || duration.all { it.isDigit() }) {
             _uiState.update { it.copy(readingDurationMinutes = duration) }
-            scheduleSave()
         }
     }
 
     fun onHearingTopicChange(topic: String) {
         _uiState.update { it.copy(hearingTopic = topic) }
-        scheduleSave()
     }
 
     fun onHearingDurationChange(duration: String) {
         if (duration.isEmpty() || duration.all { it.isDigit() }) {
             _uiState.update { it.copy(hearingDurationMinutes = duration) }
-            scheduleSave()
         }
     }
 
@@ -262,29 +264,6 @@ class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() 
     fun onShareNotesToggle(share: Boolean) {
         viewModelScope.launch {
             repository.saveShareNotes(share)
-        }
-    }
-
-    private fun scheduleSave() {
-        saveJob?.cancel()
-        saveJob = viewModelScope.launch {
-            delay(500)
-            val state = _uiState.value
-            val record = SadhanaRecord(
-                date = state.date,
-                wakeUpTime = state.wakeUpTime,
-                sleepTime = state.sleepTime,
-                readingTopic = state.readingTopic,
-                readingDurationMinutes = state.readingDurationMinutes.toIntOrNull() ?: 0,
-                hearingTopic = state.hearingTopic,
-                hearingDurationMinutes = state.hearingDurationMinutes.toIntOrNull() ?: 0,
-                serviceName = state.serviceName,
-                serviceTime = state.serviceTime,
-                wakeUpNotes = state.wakeUpNotes,
-                sleepNotes = state.sleepNotes,
-                chantingCompletedTime = state.chantingCompletedTime
-            )
-            repository.saveRecord(record)
         }
     }
 

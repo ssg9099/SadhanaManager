@@ -1,46 +1,33 @@
-# Implementation Plan: Save Button, Excel Enhancements, and Configurable Reminder Time
+# Implementation Plan: Explicit Save, Excel Chanting Completion Time Fix, and History View/Edit Separation
 
-This plan covers all current enhancements:
-1. **Explicit Save Button & Chanting Completed Time** in daily records.
-2. **Sleep Time & Chanting Completed Time** in traditional Monthly Sadhana Chart Excel export.
-3. **Configurable Reminder Time** with a time picker in settings and time-based WorkManager scheduling.
+This plan addresses three major requirements:
+1. **Remove Autosave & Require Explicit Save**: Eliminate background debounced saves on field changes. Persist data exclusively on explicit Save button click. Add unsaved changes warning when switching dates or navigating away.
+2. **Verify Excel Export**: Ensure `Sleep Time` and `Chanting Completed Time` are accurately exported in CSV/Excel.
+3. **Separate View and Edit Actions in Sadhana History**: Clicking a historical record opens a read-only View screen, with an explicit button to enter Edit mode.
 
 ## User Review Required
 
 > [!IMPORTANT]
-> - **Database Migration (Version 4 $\rightarrow$ 5)**: Adding `chantingCompletedTime: String = ""` to `SadhanaRecord`.
-> - **Reminder Time Settings**: Persisting `reminder_hour` and `reminder_minute` in `SettingsDataStore` and calculating initial delay for WorkManager so notifications trigger at the user's chosen time.
+> - **Autosave Removal**: Field edits will now only modify in-memory UI state until the user explicitly clicks the **Save** button.
+> - **History View vs Edit**: Historical records open in read-only View mode first, preventing accidental modifications.
 
 ## Proposed Changes
 
-### 1. Database & Models
-#### [MODIFY] [SadhanaRecord.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/data/SadhanaRecord.kt)
-- Add `chantingCompletedTime: String = ""` to `SadhanaRecord`.
+### 1. Sadhana ViewModel & State
+#### [MODIFY] [SadhanaViewModel.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/viewmodel/SadhanaViewModel.kt)
+- Remove `scheduleSave()` calls from all field change methods (`onWakeUpTimeChange`, `onSleepTimeChange`, `onReadingTopicChange`, etc.).
+- Add a `isDirty` / unsaved changes tracking state.
+- Keep explicit `saveCurrentRecord(...)` as the sole persistence mechanism.
 
-#### [MODIFY] [SadhanaDatabase.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/database/SadhanaDatabase.kt)
-- Add `MIGRATION_4_5` for `chantingCompletedTime` column and bump version to 5.
+### 2. History Screen & Navigation
+#### [MODIFY] [HistoryScreen.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/screens/HistoryScreen.kt)
+- Update history item actions to show both **View** and **Edit** buttons.
+- **View Mode**: Pass read-only mode to a detail/view screen where fields cannot be edited and Save is hidden.
+- **Edit Mode**: Navigate to normal editing mode for that date.
 
-### 2. Settings & Reminders
-#### [MODIFY] [SettingsDataStore.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/data/SettingsDataStore.kt)
-- Add preference keys for `reminder_hour` (default 6) and `reminder_minute` (default 0).
-- Update `scheduleReminder` to compute the initial delay from current time to the target hour/minute for daily recurring WorkManager execution.
-
-#### [MODIFY] [SettingsScreen.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/screens/SettingsScreen.kt)
-- Add a **Reminder Time** setting row showing the configured time and opening the `TimePickerDialog` when clicked.
-
-### 3. UI & ViewModel
-#### [MODIFY] [SadhanaUiState.kt & SadhanaViewModel.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/viewmodel/SadhanaViewModel.kt)
-- Add explicit `saveCurrentRecord()` action.
-- Add `reminderHour`, `reminderMinute` state and `onReminderTimeChange(hour, minute)` action.
-- Automatically track 16-round completion time when cumulative japa rounds reach $\ge 16$.
-
-#### [MODIFY] [HomeScreen.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/ui/screens/HomeScreen.kt)
-- Add explicit **Save** button in TopAppBar.
-- Add input field for **Chanting Completed Time**.
-
-### 4. Excel Export
+### 3. Excel Export Verification
 #### [MODIFY] [ExportImportUtils.kt](file:///C:/Users/Admin/AndroidStudioProjects/SadhanaManager2/app/src/main/java/com/ssg9099/sadhanamanager/utils/ExportImportUtils.kt)
-- Add `Sleep Time` and `Chanting Completed Time` columns to Sadhana Chart CSV export.
+- Confirm correct mapping of `sleepTime` and `chantingCompletedTime` in CSV headers and rows.
 
 ## Verification Plan
 
@@ -48,6 +35,7 @@ This plan covers all current enhancements:
 - Build project using `gradle_build("app:assembleDebug")`.
 
 ### Manual Verification
-- Test saving records explicitly.
-- Verify reminder time setting with time picker and persistence.
-- Verify exported CSV contains Sleep Time and Chanting Completed Time columns.
+- Test that typing in fields does not persist to database until Save is clicked.
+- Test unsaved changes dialog when switching dates.
+- Test History View mode (read-only) and Edit mode separation.
+- Verify Excel export contains `Sleep Time` and `Chanting Completed Time`.

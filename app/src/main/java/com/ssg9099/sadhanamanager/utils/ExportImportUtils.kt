@@ -1,10 +1,24 @@
 package com.ssg9099.sadhanamanager.utils
 
+import com.ssg9099.sadhanamanager.data.ChantingSession
+import com.ssg9099.sadhanamanager.data.SadhanaRecord
 import com.ssg9099.sadhanamanager.data.SadhanaWithSessions
 import org.json.JSONArray
 import org.json.JSONObject
 
 object ExportImportUtils {
+
+    fun calculateCompletedTime(record: SadhanaRecord, sessions: List<ChantingSession>): String {
+        if (record.chantingCompletedTime.isNotEmpty()) return record.chantingCompletedTime
+        var cumulative = 0
+        for (s in sessions) {
+            cumulative += s.rounds
+            if (cumulative >= 16) {
+                return s.time
+            }
+        }
+        return ""
+    }
 
     fun generateSadhanaChartCsv(records: List<SadhanaWithSessions>, monthYear: String): String {
         val sb = StringBuilder()
@@ -15,11 +29,12 @@ object ExportImportUtils {
         for (item in records.sortedBy { it.record.date }) {
             val r = item.record
             val totalRounds = item.sessions.sumOf { it.rounds }.let { if (it > 0) it else r.roundsCompleted }
+            val completedTime = calculateCompletedTime(r, item.sessions)
             sb.append("${r.date},")
             sb.append("\"${r.wakeUpTime}\",")
             sb.append("\"${r.sleepTime}\",")
             sb.append("$totalRounds,")
-            sb.append("\"${r.chantingCompletedTime}\",")
+            sb.append("\"$completedTime\",")
             sb.append("${r.readingDurationMinutes},")
             sb.append("\"${r.readingTopic.replace("\"", "\"\"")}\",")
             sb.append("${r.hearingDurationMinutes},")
@@ -37,6 +52,7 @@ object ExportImportUtils {
         val recordsArray = JSONArray()
 
         for (item in records) {
+            val completedTime = calculateCompletedTime(item.record, item.sessions)
             val recObj = JSONObject().apply {
                 put("date", item.record.date)
                 put("wakeUpTime", item.record.wakeUpTime)
@@ -48,7 +64,7 @@ object ExportImportUtils {
                 put("hearingDurationMinutes", item.record.hearingDurationMinutes)
                 put("serviceName", item.record.serviceName)
                 put("serviceTime", item.record.serviceTime)
-                put("chantingCompletedTime", item.record.chantingCompletedTime)
+                put("chantingCompletedTime", completedTime)
                 put("wakeUpNotes", item.record.wakeUpNotes)
                 put("sleepNotes", item.record.sleepNotes)
 

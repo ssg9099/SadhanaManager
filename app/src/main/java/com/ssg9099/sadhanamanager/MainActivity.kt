@@ -19,6 +19,7 @@ import androidx.navigation.compose.rememberNavController
 import com.ssg9099.sadhanamanager.data.SettingsDataStore
 import com.ssg9099.sadhanamanager.database.SadhanaDatabase
 import com.ssg9099.sadhanamanager.repository.SadhanaRepository
+import com.ssg9099.sadhanamanager.ui.screens.HistoryDetailScreen
 import com.ssg9099.sadhanamanager.ui.screens.HistoryScreen
 import com.ssg9099.sadhanamanager.ui.screens.HomeScreen
 import com.ssg9099.sadhanamanager.ui.screens.SettingsScreen
@@ -58,14 +59,24 @@ class MainActivity : ComponentActivity() {
                             HomeScreen(
                                 viewModel = viewModel,
                                 onSettingsClick = { navController.navigate("settings") },
-                                onHistoryClick = { navController.navigate("history") },
-                                onSummaryClick = { navController.navigate("summary") }
+                                onHistoryClick = { navController.navigate("history") }
                             )
                         }
                         composable("history") {
                             HistoryScreen(
                                 viewModel = viewModel,
-                                onBack = { navController.popBackStack() }
+                                onBack = { navController.popBackStack() },
+                                onViewRecord = { date -> navController.navigate("history_detail/$date") },
+                                onEditRecord = { navController.navigate("home") }
+                            )
+                        }
+                        composable("history_detail/{date}") { backStackEntry ->
+                            val date = backStackEntry.arguments?.getString("date") ?: ""
+                            HistoryDetailScreen(
+                                viewModel = viewModel,
+                                date = date,
+                                onBack = { navController.popBackStack() },
+                                onEdit = { navController.navigate("home") }
                             )
                         }
                         composable("summary") {
@@ -77,7 +88,8 @@ class MainActivity : ComponentActivity() {
                         composable("settings") {
                             SettingsScreen(
                                 viewModel = viewModel,
-                                onBack = { navController.popBackStack() }
+                                onBack = { navController.popBackStack() },
+                                onSummaryClick = { navController.navigate("summary") }
                             )
                         }
                     }

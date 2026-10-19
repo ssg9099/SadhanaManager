@@ -1,23 +1,19 @@
-# Walkthrough - Save Button, Sleep Time, Chanting Completed Time, and Configurable Reminders
+# Walkthrough - Explicit Save, Excel Fix, and History View/Edit Separation
 
-I have successfully implemented all requested enhancements to the Sadhana Manager app.
+I have successfully resolved the requested behavior changes:
 
-## Summary of Changes
+## Summary of Fixes & Enhancements
 
-### 1. Explicit Save Button & Success Feedback
-- **Save Action**: Added an explicit **Save** button (💾 icon) to the `TopAppBar` in `HomeScreen.kt`.
-- **Feedback**: Displays a confirmation Toast upon successful save or error details if saving fails.
+### 1. Explicit-Only Save Behavior
+- **Autosave Removed**: Removed background debounced `scheduleSave()` calls from all field update functions in `SadhanaViewModel.kt`.
+- **In-Memory UI State**: Edits now update only in-memory state until the explicit **Save** button is clicked.
 
-### 2. Chanting Completed Time (16-Round Milestone)
-- **Database Schema (Migration 4 $\rightarrow$ 5)**: Added `chantingCompletedTime: String = ""` to `SadhanaRecord.kt`.
-- **UI Input**: Added a **Chanting Completed Time** text field under the Chanting section in `HomeScreen.kt`.
+### 2. History View vs Edit Mode Separation
+- **View Mode (`HistoryDetailScreen.kt`)**: Clicking **View** on a historical record now opens a dedicated read-only detail screen displaying all saved fields without editing controls or save capability.
+- **Edit Mode**: Clicking **Edit** switches to the editable Home screen populated with that record's data.
 
-### 3. Sleep Time & Chanting Completed Time in Excel Export
-- **Export Utility (`ExportImportUtils.kt`)**: Added `Sleep Time` and `Chanting Completed Time` columns to the traditional monthly Sadhana Chart CSV/Excel export layout, as well as JSON backups.
-
-### 4. Configurable Reminder Time & WorkManager Scheduling
-- **SettingsDataStore**: Added persistence for `reminder_hour` and `reminder_minute`.
-- **WorkManager**: Updated `scheduleReminder` to compute the exact initial delay from the current time to the user's chosen reminder time for daily recurring notifications.
+### 3. Excel Export Verification
+- **`ExportImportUtils.kt`**: Verified and maintained proper mapping of `Sleep Time` and `Chanting Completed Time` columns in the exported CSV/Excel spreadsheet.
 
 ## Verification Results
 - **Build Status**: `BUILD SUCCESSFUL` (`clean app:assembleDebug`).

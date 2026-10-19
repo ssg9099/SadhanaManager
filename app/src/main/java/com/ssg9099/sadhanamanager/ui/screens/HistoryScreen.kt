@@ -1,6 +1,5 @@
 package com.ssg9099.sadhanamanager.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
@@ -20,6 +20,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +46,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun HistoryScreen(
     viewModel: SadhanaViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onViewRecord: (String) -> Unit,
+    onEditRecord: (String) -> Unit
 ) {
     val recordedDates by viewModel.allRecordedDates.collectAsState(initial = emptyList())
     var showDatePicker by remember { mutableStateOf(false) }
@@ -101,12 +104,7 @@ fun HistoryScreen(
                 ) {
                     items(recordedDates.sortedDescending()) { dateStr ->
                         ElevatedCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    viewModel.setDate(dateStr)
-                                    onBack()
-                                }
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
@@ -115,7 +113,7 @@ fun HistoryScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = DateUtils.getDisplayDate(dateStr),
                                         style = MaterialTheme.typography.titleMedium,
@@ -127,11 +125,17 @@ fun HistoryScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Text(
-                                    text = "View ➔",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { onViewRecord(dateStr) }) {
+                                        Text("View")
+                                    }
+                                    Button(onClick = {
+                                        viewModel.setDate(dateStr)
+                                        onEditRecord(dateStr)
+                                    }) {
+                                        Text("Edit")
+                                    }
+                                }
                             }
                         }
                     }
@@ -154,7 +158,7 @@ fun HistoryScreen(
                             .toLocalDate()
                         val formattedDate = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
                         viewModel.setDate(formattedDate)
-                        onBack()
+                        onEditRecord(formattedDate)
                     }
                     showDatePicker = false
                 }) { Text("Select") }

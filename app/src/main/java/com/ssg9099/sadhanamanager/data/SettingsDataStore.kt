@@ -25,8 +25,8 @@ class SettingsDataStore(private val context: Context) {
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
         
-        const val DEFAULT_HEADER = "Hare Krishna 🙏\n\nHare Krishna Prabhuji\nDandavat Pranam"
-        const val DEFAULT_FOOTER = "YAS\n\nSharad Murari Das"
+        const val DEFAULT_HEADER = "Hare Krishna Prabhuji🙏\nDandavat Pranam"
+        const val DEFAULT_FOOTER = "YAS\nSharad Murari Das"
     }
 
     val shareHeader: Flow<String> = context.dataStore.data.map { preferences ->

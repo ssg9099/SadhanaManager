@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.ssg9099.sadhanamanager.data.ChantingSession
 import com.ssg9099.sadhanamanager.data.SadhanaRecord
 import com.ssg9099.sadhanamanager.data.SadhanaWithSessions
@@ -17,7 +18,7 @@ interface SadhanaDao {
     @Query("SELECT * FROM sadhana_records WHERE date = :date")
     fun getSadhanaWithSessions(date: String): Flow<SadhanaWithSessions?>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertOrUpdate(record: SadhanaRecord)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
