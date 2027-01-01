@@ -22,5 +22,9 @@ data class SadhanaRecord(
     val sleepNotes: String = "",
     val serviceName: String = "",
     val serviceTime: String = "",
-    val chantingCompletedTime: String = ""
+    val chantingCompletedTime: String = "",
+    val chapter: String = "",
+    val notes: String = "",
+    val goal: Int = 0,
+    val hearingSpeaker: String = ""
 )

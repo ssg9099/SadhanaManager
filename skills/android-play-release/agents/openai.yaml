@@ -1,0 +1,4 @@
+interface:
+  display_name: "Android Play Release"
+  short_description: "Prepare Android bundles, listing assets and Play disclosures"
+  default_prompt: "Use $android-play-release to prepare this app for Google Play."

@@ -1,298 +1,132 @@
 package com.ssg9099.sadhanamanager.viewmodel
 
-import android.content.Context
-import android.net.Uri
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.ssg9099.sadhanamanager.data.ChantingSession
-import com.ssg9099.sadhanamanager.data.SadhanaRecord
-import com.ssg9099.sadhanamanager.data.SadhanaWithSessions
+import android.app.Application
+import androidx.lifecycle.*
+import com.ssg9099.sadhanamanager.data.*
 import com.ssg9099.sadhanamanager.repository.SadhanaRepository
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import com.ssg9099.sadhanamanager.worker.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
-class SadhanaViewModel(private val repository: SadhanaRepository) : ViewModel() {
+class SadhanaViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
+    val repo = SadhanaRepository(app)
+    private val state = MutableStateFlow(SadhanaUiState())
+    val ui = state.asStateFlow()
+    private val writer = Mutex()
+    private var delayed: Job? = null
+    private var loading: Job? = null
 
-    private val _uiState = MutableStateFlow(SadhanaUiState())
-    val uiState: StateFlow<SadhanaUiState> = _uiState.asStateFlow()
+    init { open(LocalDate.parse(saved.get<String>("day") ?: LocalDate.now().toString())) }
 
-    val allRecordedDates: Flow<List<String>> = repository.getAllRecordedDates()
-
-    fun getRecordsInRangeFlow(startDate: String, endDate: String): Flow<List<SadhanaWithSessions>> {
-        return repository.getRecordsInRange(startDate, endDate)
+    fun edit(card: SadhanaWithSessions, goal: Int, immediate: Boolean = false) {
+        if (card.record.date != state.value.card?.record?.date) return
+        val updated = card.copy(record = card.record.copy(
+            roundsCompleted = card.rounds, goal = card.target(goal)))
+        state.value = SadhanaUiState(updated, saving = true)
+        delayed?.cancel()
+        delayed = viewModelScope.launch {
+            if (!immediate) delay(320)
+            flush()
+        }
     }
 
-    private var recordJob: Job? = null
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val goalSaveFailed = MutableStateFlow(false)
 
+    fun applyGoal(goal: Int) {
+        val today = LocalDate.now().toString()
+        state.update { current ->
+            val card = current.card ?: return@update current
+            if (card.record.date < today || card.record.goal == goal) current
+            else current.copy(card = card.copy(record = card.record.copy(goal = goal, chantingCompletedTime = "")))
+        }
+        viewModelScope.launch {
+            try {
+                writer.withLock { repo.dao.applyGoalFrom(today, goal) }
+                refreshWidget(getApplication())
+                goalSaveFailed.value = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                goalSaveFailed.value = true
+            }
+        }
+    }
+
+    fun flush() { viewModelScope.launch { persist() } }
+
+    // One ordered writer. A completed write may only acknowledge its own snapshot.
+    suspend fun persist(): Boolean = writer.withLock {
+        while (state.value.saving || state.value.failed) {
+            val snapshot = state.value
+            val card = snapshot.card ?: return false
+            try {
+                repo.dao.save(card)
+                state.compareAndSet(snapshot, SadhanaUiState(card))
+                refreshWidget(getApplication())
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                state.compareAndSet(snapshot, SadhanaUiState(card, failed = true))
+                return false
+            }
+        }
+        true
+    }
+
+    fun open(day: LocalDate) {
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            if (!persist()) return@launch
+            saved["day"] = day.toString()
+            state.value = SadhanaUiState()
+            try { state.value = SadhanaUiState(repo.day(day)) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { state.value = SadhanaUiState(failed = true) }
+        }
+    }
+
+    fun retry() {
+        if (state.value.card == null) open(LocalDate.parse(saved["day"])) else flush()
+    }
+}
+
+class SettingsViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = SettingsDataStore(app)
+    private val current = MutableStateFlow<Options?>(null)
+    val options = current.asStateFlow()
+    private var job: Job? = null
+    val failed = MutableStateFlow(false)
     init {
-        setDate(LocalDate.now().format(dateFormatter))
-        
         viewModelScope.launch {
-            repository.shareHeader.collect { header ->
-                _uiState.update { it.copy(shareHeader = header) }
-            }
-        }
-        viewModelScope.launch {
-            repository.shareFooter.collect { footer ->
-                _uiState.update { it.copy(shareFooter = footer) }
-            }
-        }
-        viewModelScope.launch {
-            repository.shareNotes.collect { share ->
-                _uiState.update { it.copy(shareNotes = share) }
-            }
-        }
-        viewModelScope.launch {
-            repository.themeMode.collect { mode ->
-                _uiState.update { it.copy(themeMode = mode) }
-            }
-        }
-        viewModelScope.launch {
-            repository.remindersEnabled.collect { enabled ->
-                _uiState.update { it.copy(remindersEnabled = enabled) }
-            }
-        }
-        viewModelScope.launch {
-            repository.reminderHour.collect { hour ->
-                _uiState.update { it.copy(reminderHour = hour) }
-            }
-        }
-        viewModelScope.launch {
-            repository.reminderMinute.collect { minute ->
-                _uiState.update { it.copy(reminderMinute = minute) }
-            }
+            current.value = store.options.first()
+            schedule(app, current.value!!)
         }
     }
-
-    fun onThemeModeChange(mode: String) {
-        viewModelScope.launch {
-            repository.saveThemeMode(mode)
-        }
-    }
-
-    fun onRemindersToggle(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.saveRemindersEnabled(enabled, _uiState.value.reminderHour, _uiState.value.reminderMinute)
-        }
-    }
-
-    fun onReminderTimeChange(hour: Int, minute: Int) {
-        viewModelScope.launch {
-            repository.saveReminderTime(hour, minute)
-            if (_uiState.value.remindersEnabled) {
-                repository.saveRemindersEnabled(true, hour, minute)
-            }
-        }
-    }
-
-    fun onChantingCompletedTimeChange(time: String) {
-        _uiState.update { it.copy(chantingCompletedTime = time) }
-    }
-
-    fun saveCurrentRecord(onResult: (Boolean, String) -> Unit) {
-        viewModelScope.launch {
+    fun change(o: Options, debounce: Boolean = false) {
+        current.value = o
+        job?.cancel()
+        job = viewModelScope.launch {
+            if (debounce) delay(350)
             try {
-                val state = _uiState.value
-                val calculatedCompletedTime = if (state.chantingCompletedTime.isNotEmpty()) {
-                    state.chantingCompletedTime
-                } else {
-                    var cumulative = 0
-                    var foundTime = ""
-                    for (s in state.chantingSessions) {
-                        cumulative += s.rounds
-                        if (cumulative >= 16) {
-                            foundTime = s.time
-                            break
-                        }
-                    }
-                    foundTime
-                }
-
-                val record = SadhanaRecord(
-                    date = state.date,
-                    wakeUpTime = state.wakeUpTime,
-                    sleepTime = state.sleepTime,
-                    roundsCompleted = state.totalRounds,
-                    readingTopic = state.readingTopic,
-                    readingDurationMinutes = state.readingDurationMinutes.toIntOrNull() ?: 0,
-                    hearingTopic = state.hearingTopic,
-                    hearingDurationMinutes = state.hearingDurationMinutes.toIntOrNull() ?: 0,
-                    serviceName = state.serviceName,
-                    serviceTime = state.serviceTime,
-                    wakeUpNotes = state.wakeUpNotes,
-                    sleepNotes = state.sleepNotes,
-                    chantingCompletedTime = calculatedCompletedTime
-                )
-                repository.saveRecord(record)
-                onResult(true, "Successfully saved Sadhana record for ${state.date}!")
-            } catch (e: Exception) {
-                onResult(false, "Failed to save: ${e.localizedMessage}")
-            }
+                store.save(o)
+                schedule(getApplication(), o)
+                refreshWidget(getApplication())
+                failed.value = false
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { failed.value = true }
         }
     }
+    fun flush() { if (job?.isActive == true) current.value?.let { change(it) } }
+}
 
-    fun setDate(date: String) {
-        _uiState.update { it.copy(date = date, isLoading = true) }
-        recordJob?.cancel()
-        recordJob = viewModelScope.launch {
-            repository.getSadhanaWithSessions(date).collect { result ->
-                if (result != null) {
-                    val record = result.record
-                    _uiState.update {
-                        it.copy(
-                            wakeUpTime = record.wakeUpTime,
-                            sleepTime = record.sleepTime,
-                            chantingSessions = result.sessions,
-                            readingTopic = record.readingTopic,
-                            readingDurationMinutes = record.readingDurationMinutes.toString(),
-                            hearingTopic = record.hearingTopic,
-                            hearingDurationMinutes = record.hearingDurationMinutes.toString(),
-                            serviceName = record.serviceName,
-                            serviceTime = record.serviceTime,
-                            wakeUpNotes = record.wakeUpNotes,
-                            sleepNotes = record.sleepNotes,
-                            chantingCompletedTime = record.chantingCompletedTime,
-                            isLoading = false
-                        )
-                    }
-                } else {
-                    _uiState.update {
-                        it.copy(
-                            wakeUpTime = "",
-                            sleepTime = "",
-                            chantingSessions = emptyList(),
-                            readingTopic = "",
-                            readingDurationMinutes = "",
-                            hearingTopic = "",
-                            hearingDurationMinutes = "",
-                            serviceName = "",
-                            serviceTime = "",
-                            wakeUpNotes = "",
-                            sleepNotes = "",
-                            chantingCompletedTime = "",
-                            isLoading = false
-                        )
-                    }
-                }
-            }
-        }
-    }
+class HistoryViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = SadhanaRepository(app)
+    fun month(day: LocalDate) = repo.range(day.withDayOfMonth(1), day.withDayOfMonth(day.lengthOfMonth()))
+}
 
-    fun onServiceNameChange(name: String) {
-        _uiState.update { it.copy(serviceName = name) }
-    }
-
-    fun onServiceTimeChange(time: String) {
-        _uiState.update { it.copy(serviceTime = time) }
-    }
-
-    fun onWakeUpTimeChange(time: String) {
-        _uiState.update { it.copy(wakeUpTime = time) }
-    }
-
-    fun onWakeUpNotesChange(notes: String) {
-        _uiState.update { it.copy(wakeUpNotes = notes) }
-    }
-
-    fun onSleepTimeChange(time: String) {
-        _uiState.update { it.copy(sleepTime = time) }
-    }
-
-    fun onSleepNotesChange(notes: String) {
-        _uiState.update { it.copy(sleepNotes = notes) }
-    }
-
-    fun onAddChantingSession(time: String, rounds: Int) {
-        viewModelScope.launch {
-            repository.addChantingSession(
-                ChantingSession(
-                    sadhanaDate = _uiState.value.date,
-                    time = time,
-                    rounds = rounds
-                )
-            )
-        }
-    }
-
-    fun onDeleteChantingSession(session: ChantingSession) {
-        viewModelScope.launch {
-            repository.deleteChantingSession(session)
-        }
-    }
-
-    fun onReadingTopicChange(topic: String) {
-        _uiState.update { it.copy(readingTopic = topic) }
-    }
-
-    fun onReadingDurationChange(duration: String) {
-        if (duration.isEmpty() || duration.all { it.isDigit() }) {
-            _uiState.update { it.copy(readingDurationMinutes = duration) }
-        }
-    }
-
-    fun onHearingTopicChange(topic: String) {
-        _uiState.update { it.copy(hearingTopic = topic) }
-    }
-
-    fun onHearingDurationChange(duration: String) {
-        if (duration.isEmpty() || duration.all { it.isDigit() }) {
-            _uiState.update { it.copy(hearingDurationMinutes = duration) }
-        }
-    }
-
-    fun onShareHeaderChange(header: String) {
-        viewModelScope.launch {
-            repository.saveShareHeader(header)
-        }
-    }
-
-    fun onShareFooterChange(footer: String) {
-        viewModelScope.launch {
-            repository.saveShareFooter(footer)
-        }
-    }
-
-    fun onShareNotesToggle(share: Boolean) {
-        viewModelScope.launch {
-            repository.saveShareNotes(share)
-        }
-    }
-
-    fun exportJsonBackup(context: Context, uri: Uri) {
-        viewModelScope.launch {
-            try {
-                val records = repository.getAllRecordsList().first()
-                val jsonStr = com.ssg9099.sadhanamanager.utils.ExportImportUtils.exportToJson(records)
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    outputStream.write(jsonStr.toByteArray())
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
-    fun exportSadhanaChartCsv(context: Context, uri: Uri) {
-        viewModelScope.launch {
-            try {
-                val records = repository.getAllRecordsList().first()
-                val monthYear = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-                val csvStr = com.ssg9099.sadhanamanager.utils.ExportImportUtils.generateSadhanaChartCsv(records, monthYear)
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    outputStream.write(csvStr.toByteArray())
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
+class SummaryViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = SadhanaRepository(app)
+    fun period(start: LocalDate, end: LocalDate) = repo.range(start, end)
 }

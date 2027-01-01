@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+/.scratch/
+/.upload-key/
+*.jks
+*.keystore
+*.p12
+/play-store-assets/*.aab
+/play-store-assets/*.zip

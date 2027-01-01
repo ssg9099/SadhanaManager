@@ -13,9 +13,13 @@ import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
     primary = SaffronLight,
-    secondary = SpiritualIndigoLight,
+    secondary = Color(0xFFA3D5A2),
+    secondaryContainer = Color(0xFF214D36),
+    primaryContainer = Color(0xFF683314),
+    onPrimaryContainer = Color(0xFFFFE2C5),
+    onSecondaryContainer = Color(0xFFB7ECC9),
     tertiary = WarmAmber,
-    background = Color(0xFF121212),
+    background = Color(0xFF191715),
     surface = Color(0xFF1E1E1E),
     onPrimary = Color(0xFF331A00),
     onSecondary = Color(0xFF001433),
@@ -24,10 +28,15 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = SaffronDark,
-    secondary = SpiritualIndigo,
+    primary = Color(0xFFA54509),
+    secondary = Color(0xFF306844),
+    secondaryContainer = Color(0xFFD6EFD9),
+    onSecondaryContainer = Color(0xFF133D26),
+    primaryContainer = Color(0xFFFFDFC1),
+    onPrimaryContainer = Color(0xFF4A2300),
+    surfaceVariant = Color(0xFFF4EADB),
     tertiary = WarmAmber,
-    background = Color(0xFFFAF8F5),      // Warm off-white background
+    background = Color(0xFFFFF9EE),      // Warm off-white background
     surface = Color(0xFFFFFFFF),
     onPrimary = Color.White,
     onSecondary = Color.White,

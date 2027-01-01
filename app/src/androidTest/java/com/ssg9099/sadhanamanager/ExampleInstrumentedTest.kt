@@ -19,6 +19,6 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.ssg9099.sadhanamanager", appContext.packageName)
+        assertEquals("com.techhelpstudio.sadhanamanager", appContext.packageName)
     }
 }

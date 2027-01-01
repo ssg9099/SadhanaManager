@@ -1,130 +1,48 @@
 package com.ssg9099.sadhanamanager.data
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.util.Calendar
-import java.util.concurrent.TimeUnit
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.store by preferencesDataStore("settings")
+
+data class Options(
+    val name: String = "", val theme: String = "SYSTEM", val goal: Int = 16,
+    val cutoff: Int = 480, val morning: Int = 360, val evening: Int = 1200,
+    val reminders: Boolean = false, val eveningEnabled: Boolean = false,
+    val header: String = "Hare Krishna 🙏", val footer: String = "",
+    val notes: Boolean = false, val times: Boolean = true, val service: Boolean = true,
+    val learning: Boolean = true, val locked: Boolean = false,
+    val events: String = "", val language: String = "", val syncUri: String = "",
+    val backup: Boolean = true
+)
 
 class SettingsDataStore(private val context: Context) {
-
-    companion object {
-        val SHARE_HEADER = stringPreferencesKey("share_header")
-        val SHARE_FOOTER = stringPreferencesKey("share_footer")
-        val SHARE_NOTES = androidx.datastore.preferences.core.booleanPreferencesKey("share_notes")
-        val THEME_MODE = stringPreferencesKey("theme_mode")
-        val REMINDERS_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("reminders_enabled")
-        val REMINDER_HOUR = intPreferencesKey("reminder_hour")
-        val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
-        
-        const val DEFAULT_HEADER = "Hare Krishna Prabhuji🙏\nDandavat Pranam"
-        const val DEFAULT_FOOTER = "YAS\nSharad Murari Das"
+    val options = context.store.data.map { p ->
+        fun str(key: String, default: String = "") = p[stringPreferencesKey(key)] ?: default
+        fun int(key: String, default: Int) = p[intPreferencesKey(key)] ?: default
+        fun flag(key: String, default: Boolean = false) = p[booleanPreferencesKey(key)] ?: default
+        Options(str("name"), str("theme_mode", "SYSTEM"), int("goal",16),
+            int("cutoff",480), int("reminder_hour",6)*60 + int("reminder_minute",0),
+            int("evening",1200), flag("reminders_enabled"), flag("evening_enabled"),
+            str("share_header", Options().header), str("share_footer"), flag("share_notes"),
+            flag("times",true), flag("service",true), flag("learning",true), flag("lock"),
+            str("events"), str("language"), str("sync"), flag("backup",true))
     }
 
-    val shareHeader: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[SHARE_HEADER] ?: DEFAULT_HEADER
-    }
-
-    val shareFooter: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[SHARE_FOOTER] ?: DEFAULT_FOOTER
-    }
-
-    val shareNotes: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[SHARE_NOTES] ?: false
-    }
-
-    val themeMode: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[THEME_MODE] ?: "SYSTEM"
-    }
-
-    val remindersEnabled: Flow<Boolean> = context.dataStore.data.map { preferences ->
-        preferences[REMINDERS_ENABLED] ?: false
-    }
-
-    val reminderHour: Flow<Int> = context.dataStore.data.map { preferences ->
-        preferences[REMINDER_HOUR] ?: 6
-    }
-
-    val reminderMinute: Flow<Int> = context.dataStore.data.map { preferences ->
-        preferences[REMINDER_MINUTE] ?: 0
-    }
-
-    suspend fun saveShareHeader(header: String) {
-        context.dataStore.edit { preferences ->
-            preferences[SHARE_HEADER] = header
-        }
-    }
-
-    suspend fun saveShareFooter(footer: String) {
-        context.dataStore.edit { preferences ->
-            preferences[SHARE_FOOTER] = footer
-        }
-    }
-
-    suspend fun saveShareNotes(share: Boolean) {
-        context.dataStore.edit { preferences ->
-            preferences[SHARE_NOTES] = share
-        }
-    }
-
-    suspend fun saveThemeMode(mode: String) {
-        context.dataStore.edit { preferences ->
-            preferences[THEME_MODE] = mode
-        }
-    }
-
-    suspend fun saveRemindersEnabled(enabled: Boolean, hour: Int = 6, minute: Int = 0) {
-        context.dataStore.edit { preferences ->
-            preferences[REMINDERS_ENABLED] = enabled
-        }
-        scheduleReminder(context, enabled, hour, minute)
-    }
-
-    suspend fun saveReminderTime(hour: Int, minute: Int) {
-        context.dataStore.edit { preferences ->
-            preferences[REMINDER_HOUR] = hour
-            preferences[REMINDER_MINUTE] = minute
-        }
-    }
-
-    fun scheduleReminder(context: Context, enabled: Boolean, targetHour: Int, targetMinute: Int) {
-        val workManager = androidx.work.WorkManager.getInstance(context)
-        if (enabled) {
-            val currentDate = Calendar.getInstance()
-            val dueDate = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, targetHour)
-                set(Calendar.MINUTE, targetMinute)
-                set(Calendar.SECOND, 0)
-                if (before(currentDate)) {
-                    add(Calendar.HOUR_OF_DAY, 24)
-                }
-            }
-            val initialDelay = dueDate.timeInMillis - currentDate.timeInMillis
-
-            val constraints = androidx.work.Constraints.Builder()
-                .setRequiredNetworkType(androidx.work.NetworkType.NOT_REQUIRED)
-                .build()
-            val periodicRequest = androidx.work.PeriodicWorkRequestBuilder<com.ssg9099.sadhanamanager.worker.SadhanaReminderWorker>(
-                24, TimeUnit.HOURS
-            )
-                .setInitialDelay(initialDelay, TimeUnit.MILLISECONDS)
-                .setConstraints(constraints)
-                .build()
-            workManager.enqueueUniquePeriodicWork(
-                "sadhana_daily_reminder",
-                androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
-                periodicRequest
-            )
-        } else {
-            workManager.cancelUniqueWork("sadhana_daily_reminder")
+    suspend fun save(o: Options) {
+        context.store.edit { p ->
+            mapOf("name" to o.name, "theme_mode" to o.theme, "share_header" to o.header,
+                "share_footer" to o.footer, "events" to o.events, "language" to o.language,
+                "sync" to o.syncUri).forEach { (k,v) -> p[stringPreferencesKey(k)] = v }
+            mapOf("goal" to o.goal, "cutoff" to o.cutoff, "reminder_hour" to o.morning/60,
+                "reminder_minute" to o.morning%60, "evening" to o.evening)
+                .forEach { (k,v) -> p[intPreferencesKey(k)] = v }
+            mapOf("reminders_enabled" to o.reminders, "evening_enabled" to o.eveningEnabled,
+                "share_notes" to o.notes, "times" to o.times, "service" to o.service,
+                "learning" to o.learning, "lock" to o.locked, "backup" to o.backup)
+                .forEach { (k,v) -> p[booleanPreferencesKey(k)] = v }
         }
     }
 }

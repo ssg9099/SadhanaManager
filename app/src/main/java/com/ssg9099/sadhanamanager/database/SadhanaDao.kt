@@ -1,43 +1,51 @@
 package com.ssg9099.sadhanamanager.database
 
-import androidx.room.Dao
-import androidx.room.Delete
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import androidx.room.Transaction
-import androidx.room.Upsert
-import com.ssg9099.sadhanamanager.data.ChantingSession
-import com.ssg9099.sadhanamanager.data.SadhanaRecord
-import com.ssg9099.sadhanamanager.data.SadhanaWithSessions
+import androidx.room.*
+import com.ssg9099.sadhanamanager.data.*
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SadhanaDao {
     @Transaction
     @Query("SELECT * FROM sadhana_records WHERE date = :date")
-    fun getSadhanaWithSessions(date: String): Flow<SadhanaWithSessions?>
+    suspend fun day(date: String): SadhanaWithSessions?
+
+    @Transaction
+    @Query("SELECT * FROM sadhana_records WHERE date BETWEEN :start AND :end ORDER BY date DESC")
+    fun range(start: String, end: String): Flow<List<SadhanaWithSessions>>
+
+    @Query("""
+        UPDATE sadhana_records SET goal = :goal, chantingCompletedTime = ''
+        WHERE date >= :start AND goal != :goal
+    """)
+    suspend fun applyGoalFrom(start: String, goal: Int)
 
     @Upsert
-    suspend fun insertOrUpdate(record: SadhanaRecord)
+    suspend fun saveRecord(record: SadhanaRecord)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSession(session: ChantingSession)
+    @Query("DELETE FROM chanting_sessions WHERE sadhanaDate = :date")
+    suspend fun clearSessions(date: String)
 
-    @Delete
-    suspend fun deleteSession(session: ChantingSession)
-    
-    @Query("SELECT * FROM sadhana_records WHERE date = :date")
-    suspend fun getRecordSync(date: String): SadhanaRecord?
-
-    @Query("SELECT date FROM sadhana_records")
-    fun getAllRecordedDates(): Flow<List<String>>
+    @Insert
+    suspend fun insertSessions(sessions: List<ChantingSession>)
 
     @Transaction
-    @Query("SELECT * FROM sadhana_records WHERE date BETWEEN :startDate AND :endDate")
-    fun getRecordsInRange(startDate: String, endDate: String): Flow<List<SadhanaWithSessions>>
+    suspend fun save(card: SadhanaWithSessions) {
+        val date = card.record.date
+        saveRecord(card.record.copy(roundsCompleted = card.rounds))
+        clearSessions(date)
+        insertSessions(card.sessions.map { it.copy(id = 0, sadhanaDate = date) })
+    }
 
     @Transaction
-    @Query("SELECT * FROM sadhana_records")
-    fun getAllRecordsList(): Flow<List<SadhanaWithSessions>>
+    suspend fun restoreMissing(cards: List<SadhanaWithSessions>): Int {
+        var count = 0
+        for (card in cards) {
+            if (day(card.record.date) == null) {
+                save(card)
+                count++
+            }
+        }
+        return count
+    }
 }

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,24 +7,40 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val versionProps = Properties().apply {
+    file("version.properties").inputStream().use { load(it) }
+}
+
+fun versionPart(key: String): Int =
+    versionProps.getProperty(key)?.toIntOrNull()?.takeIf { it >= 0 }
+        ?: error("Missing or invalid $key in app/version.properties")
+
+val currentVersionCode = versionPart("VERSION_CODE").also {
+    require(it in 1..2_100_000_000) { "Invalid VERSION_CODE in app/version.properties" }
+}
+val versionMajor = versionPart("VERSION_MAJOR")
+val versionMinor = versionPart("VERSION_MINOR")
+val versionPatch = versionPart("VERSION_PATCH")
+
 android {
     namespace = "com.ssg9099.sadhanamanager"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.ssg9099.sadhanamanager"
+        applicationId = "com.techhelpstudio.sadhanamanager"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 36
+        versionCode = currentVersionCode
+        versionName = "$versionMajor.$versionMinor.$versionPatch"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            isShrinkResources = true
         }
     }
     compileOptions {
@@ -55,6 +73,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     // Room
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

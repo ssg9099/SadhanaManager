@@ -1,212 +1,90 @@
 package com.ssg9099.sadhanamanager.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.*
+import com.ssg9099.sadhanamanager.ui.theme.colors
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource as t
 import androidx.compose.ui.unit.dp
-import com.ssg9099.sadhanamanager.data.SadhanaWithSessions
-import com.ssg9099.sadhanamanager.viewmodel.SadhanaViewModel
-import java.time.LocalDate
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ssg9099.sadhanamanager.R
+import com.ssg9099.sadhanamanager.data.*
+import com.ssg9099.sadhanamanager.viewmodel.*
+import com.ssg9099.sadhanamanager.ui.components.TimePickerDialog
+import java.time.*
 import java.time.format.DateTimeFormatter
-import java.time.temporal.WeekFields
-import java.util.Locale
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SummaryScreen(
-    viewModel: SadhanaViewModel,
-    onBack: () -> Unit
-) {
-    var viewMode by remember { mutableIntStateOf(0) } // 0 = Weekly, 1 = Monthly
-    var offset by remember { mutableIntStateOf(0) } // 0 = Current period, -1 = Previous, etc.
-
-    val today = LocalDate.now()
-    val startDate: LocalDate
-    val endDate: LocalDate
-    val periodTitle: String
-
-    if (viewMode == 0) {
-        // Weekly
-        val weekFields = WeekFields.of(Locale.getDefault())
-        val currentWeekStart = today.with(weekFields.dayOfWeek(), 1L).plusWeeks(offset.toLong())
-        startDate = currentWeekStart
-        endDate = currentWeekStart.plusDays(6)
-        periodTitle = "${startDate.format(DateTimeFormatter.ofPattern("dd MMM"))} - ${endDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))}"
-    } else {
-        // Monthly
-        val currentMonth = today.plusMonths(offset.toLong())
-        startDate = currentMonth.withDayOfMonth(1)
-        endDate = currentMonth.withDayOfMonth(currentMonth.lengthOfMonth())
-        periodTitle = startDate.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
-    }
-
-    val records: List<SadhanaWithSessions> by viewModel.getRecordsInRangeFlow(
-        startDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")),
-        endDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-    ).collectAsState(initial = emptyList())
-
-    // Calculations
-    val daysRecorded = records.size
-    val totalRounds = records.sumOf { recordWithSessions ->
-        val sessionsTotal = recordWithSessions.sessions.sumOf { it.rounds }
-        if (sessionsTotal > 0) sessionsTotal else recordWithSessions.record.roundsCompleted
-    }
-    val avgRounds = if (daysRecorded > 0) totalRounds / daysRecorded else 0
-    val goalAchievedDays = records.count { recordWithSessions ->
-        val sessionsTotal = recordWithSessions.sessions.sumOf { it.rounds }
-        val rounds = if (sessionsTotal > 0) sessionsTotal else recordWithSessions.record.roundsCompleted
-        rounds >= 16
-    }
-    val totalReadingMins = records.sumOf { it.record.readingDurationMinutes }
-    val totalHearingMins = records.sumOf { it.record.hearingDurationMinutes }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Sadhana Summary") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .padding(innerPadding)
-                .padding(16.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // View Mode Selector (Weekly / Monthly)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (viewMode == 0) {
-                    Button(onClick = { viewMode = 0; offset = 0 }, modifier = Modifier.weight(1f)) {
-                        Text("Weekly")
-                    }
-                    OutlinedButton(onClick = { viewMode = 1; offset = 0 }, modifier = Modifier.weight(1f)) {
-                        Text("Monthly")
-                    }
-                } else {
-                    OutlinedButton(onClick = { viewMode = 0; offset = 0 }, modifier = Modifier.weight(1f)) {
-                        Text("Weekly")
-                    }
-                    Button(onClick = { viewMode = 1; offset = 0 }, modifier = Modifier.weight(1f)) {
-                        Text("Monthly")
-                    }
-                }
-            }
-
-            // Period Navigation
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { offset -= 1 }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous")
-                }
-                Text(
-                    text = periodTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                IconButton(onClick = { offset += 1 }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next")
-                }
-            }
-
-            // Summary Cards
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryCard(
-                    title = "Total Rounds",
-                    value = totalRounds.toString(),
-                    modifier = Modifier.weight(1f)
-                )
-                SummaryCard(
-                    title = "Days Recorded",
-                    value = "$daysRecorded days",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryCard(
-                    title = "Average Rounds",
-                    value = "$avgRounds / day",
-                    modifier = Modifier.weight(1f)
-                )
-                SummaryCard(
-                    title = "Goal Met (≥16r)",
-                    value = "$goalAchievedDays days",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SummaryCard(
-                    title = "Reading Time",
-                    value = "$totalReadingMins mins",
-                    modifier = Modifier.weight(1f)
-                )
-                SummaryCard(
-                    title = "Hearing Time",
-                    value = "$totalHearingMins mins",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.*
+import java.time.temporal.ChronoUnit
 
 @Composable
-fun SummaryCard(title: String, value: String, modifier: Modifier = Modifier) {
-    ElevatedCard(
-        modifier = modifier,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(text = title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+fun SummaryScreen(o: Options,today: LocalDate,vm: SummaryViewModel = viewModel()) {
+    var monthly by rememberSaveable { mutableStateOf(false) }
+    var offset by rememberSaveable { mutableLongStateOf(0L) }
+    var share by rememberSaveable { mutableStateOf(false) }
+    val start = if (monthly) today.withDayOfMonth(1).plusMonths(offset)
+        else today.with(DayOfWeek.MONDAY).plusWeeks(offset)
+    val end = if (monthly) start.plusMonths(1).minusDays(1) else start.plusDays(6)
+    val previous = if (monthly) start.minusMonths(1) else start.minusWeeks(1)
+    val rows by remember(previous,end) { vm.period(previous,end) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val cards = rows.filter { it.record.date in start.toString()..end.toString() }
+    val old = rows.filter { it.record.date < start.toString() }.sumOf { it.rounds }
+    val stats = totals(cards,o.goal,minOf(end,today))
+    val byDate = cards.associateBy { it.record.date }
+    val count = ChronoUnit.DAYS.between(start,end).toInt()+1
+    Page(t(R.string.stats)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilterChip(!monthly,{ monthly = false; offset = 0 },{ Text(t(R.string.week)) })
+            FilterChip(monthly,{ monthly = true; offset = 0 },{ Text(t(R.string.month)) })
         }
+        Period(if (monthly) start.format(DateTimeFormatter.ofPattern("MMMM yyyy")) else "$start – $end",
+            { offset += it }, { offset = 0 })
+        Panel {
+            Text("${stats.rounds} " + t(R.string.rounds), style = MaterialTheme.typography.headlineMedium)
+            Text(t(R.string.previous) + " · $old")
+            val peak = maxOf(o.goal,cards.maxOfOrNull { it.rounds } ?: 0)
+            Row(Modifier.fillMaxWidth().height(112.dp), verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(count) { i ->
+                    val date = start.plusDays(i.toLong())
+                    val c = byDate[date.toString()]
+                    val n = c?.rounds ?: 0
+                    val status = c?.japaStatus(o.goal) ?: JapaStatus.EMPTY
+                    val barColor = status.colors().fill
+                    Box(Modifier.weight(1f).fillMaxHeight((n.toFloat()/peak).coerceAtLeast(0.02f))
+                        .background(barColor, RoundedCornerShape(4.dp))
+                        .semantics { contentDescription = "$date · $n" })
+                }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(start.toString()); Text(end.toString())
+            }
+        }
+        Panel {
+            fun duration(n: Int) = "%d:%02d".format(n/60,n%60)
+            val days = stats.days.coerceAtLeast(1)
+            listOf(t(R.string.days) to "${stats.days} / $count", t(R.string.met) to "${stats.goals} · ${stats.goals*100/days}%",
+                t(R.string.average) to "%.1f".format(stats.rounds.toDouble()/days),
+                t(R.string.streak) to "${stats.current} / ${stats.longest}",
+                t(R.string.wake) to (stats.wake?.let { duration(it) } ?: "—"),
+                t(R.string.sleep_avg) to (stats.sleep?.let { duration(it) } ?: "—"),
+                t(R.string.reading) to duration(stats.reading), t(R.string.hearing) to duration(stats.hearing),
+                t(R.string.service) to duration(stats.service)).forEach { (key,value) ->
+                Row { Text(key,Modifier.weight(1f)); Text(value) }
+            }
+            Text(t(R.string.basis),style = MaterialTheme.typography.bodySmall)
+        }
+        Button({ share = true },enabled = cards.isNotEmpty()) { Text(t(R.string.share)) }
+        ExportPanel(start,end,o)
     }
+    if (share) ReportPreview(cards.sortedBy { it.record.date },o) { share = false }
 }

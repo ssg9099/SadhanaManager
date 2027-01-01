@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ssg9099.sadhanamanager.data.ChantingSession
 import com.ssg9099.sadhanamanager.data.SadhanaRecord
 
-@Database(entities = [SadhanaRecord::class, ChantingSession::class], version = 5, exportSchema = false)
+@Database(entities = [SadhanaRecord::class, ChantingSession::class], version = 7, exportSchema = false)
 abstract class SadhanaDatabase : RoomDatabase() {
     abstract fun sadhanaDao(): SadhanaDao
 
@@ -52,14 +52,29 @@ abstract class SadhanaDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sadhana_records ADD COLUMN chapter TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE sadhana_records ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE sadhana_records ADD COLUMN goal INTEGER NOT NULL DEFAULT 16")
+            }
+        }
+
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sadhana_records ADD COLUMN hearingSpeaker TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): SadhanaDatabase {
             return INSTANCE ?: synchronized(this) {
+                INSTANCE?.let { return it }
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     SadhanaDatabase::class.java,
                     "sadhana_database"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
                 INSTANCE = instance
                 instance
